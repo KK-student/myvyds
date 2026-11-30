@@ -1,0 +1,131 @@
+use std::{
+    collections::HashSet,
+    ops::{Deref, DerefMut},
+};
+
+use actix_multipart::Multipart;
+use actix_web::{HttpResponse, Responder, get, post, web::Query};
+use serde_json::Value;
+
+use crate::{
+    DATA_MANAGER,
+    file_handling::saveable::make_json_list_from_strings,
+    user_main::{UserIdQuery, authenticate},
+};
+
+#[post("/user/get_playlist_names")]
+async fn get_playlist_names(mut payload: Multipart) -> impl Responder {
+    let response401 = HttpResponse::Unauthorized().finish();
+
+    //Get and verify user_id and session_id:
+    let (_parsed_form_data, user_id) = match authenticate(&mut payload).await {
+        Some(data) => data,
+        None => return response401,
+    };
+
+    //Get DATA_MANAGER:
+    let data_manager_mutg = DATA_MANAGER.lock().unwrap();
+    let data_manager = data_manager_mutg.deref();
+
+    let public_playlist_names: Vec<String> = match data_manager.get_playlist_names(&user_id) {
+        Some(res) => res,
+        None => return HttpResponse::NotFound().finish(),
+    };
+
+    HttpResponse::Ok().body(format!(
+        "{{\"public_playlist_names\": {}}}",
+        make_json_list_from_strings(&public_playlist_names)
+    ))
+}
+
+#[get("/user/get_public_playlist_names")]
+async fn get_public_playlist_names(q: Query<UserIdQuery>) -> impl Responder {
+    let public_playlist_names: Vec<String> = match {
+        let data_manager_mutg = DATA_MANAGER.lock().unwrap();
+        let data_manager = data_manager_mutg.deref();
+        data_manager.get_public_playlist_names(&q.user_id)
+    } {
+        Some(res) => res,
+        None => return HttpResponse::NotFound().finish(),
+    };
+
+    HttpResponse::Ok().body(format!(
+        "{{\"public_playlist_names\": {}}}",
+        make_json_list_from_strings(&public_playlist_names)
+    ))
+}
+
+#[post("/user/add_playlist")]
+async fn add_playlist(mut payload: Multipart) -> impl Responder {
+    let response401 = HttpResponse::Unauthorized().finish();
+    let response400 = HttpResponse::BadRequest().finish();
+    let response409 = HttpResponse::Conflict().finish();
+
+    //Get and verify user_id and session_id:
+    let (parsed_form_data, user_id) = match authenticate(&mut payload).await {
+        Some(data) => data,
+        None => return response401,
+    };
+
+    //Get DATA_MANAGER:
+    let mut data_manager_mutg = DATA_MANAGER.lock().unwrap();
+    let data_manager = data_manager_mutg.deref_mut();
+
+    //Get and parse `options` parameter:
+    let options_json_bytes: &Vec<u8> = match parsed_form_data.get("options") {
+        Some(val) => val,
+        None => return response400,
+    };
+    let options_json_string = match str::from_utf8(options_json_bytes.as_slice()) {
+        Ok(val) => val,
+        Err(_) => return response400,
+    };
+    let options_json: Value = match serde_json::from_str::<Value>(options_json_string) {
+        Ok(val) => val,
+        Err(_) => return response400,
+    };
+
+    let playlist_name: &str = match options_json["name"].as_str() {
+        Some(val) => val,
+        None => return response400,
+    };
+
+    let mut playlist_video_ids_set: HashSet<u64> = HashSet::new();
+    for video_id_json in match options_json["video_ids"].as_array() {
+        Some(val) => val,
+        None => return response400,
+    } {
+        let video_id: u64 = match video_id_json.as_u64() {
+            Some(val) => val,
+            None => return response400,
+        };
+        if !data_manager.has_video_by_id(&video_id) {
+            return response400;
+        }
+        // playlist_video_ids.push(video_id);
+        playlist_video_ids_set.insert(video_id);
+    }
+    let mut playlist_video_ids: Vec<u64> = Vec::new();
+    for video_id in playlist_video_ids_set {
+        playlist_video_ids.push(video_id);
+    }
+
+    let playlist_is_public: bool = match options_json["public"].as_bool() {
+        Some(val) => val,
+        None => return response400,
+    };
+
+    //Add playlist:
+    match data_manager.add_playlist(
+        &user_id,
+        playlist_name.to_string(),
+        playlist_video_ids,
+        playlist_is_public,
+    ) {
+        Some(result) => match result {
+            Ok(_) => HttpResponse::Ok().finish(),
+            Err(_) => response409,
+        },
+        None => response401,
+    }
+}

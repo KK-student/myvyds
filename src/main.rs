@@ -38,14 +38,15 @@ use crate::{
     management_console::{
         ManagementConsole, text_based_management_console::TextBasedManagementConsole,
     },
-    misc::collections::{DynClone, DynCloneBox, MutableBox, linear_search_vec},
+    misc::collections::{DynClone, MutableBox, linear_search_vec},
     other_main::search_endpoint,
+    playlist_main::{add_playlist, get_playlist_names, get_public_playlist_names},
     session_manager::SessionManager,
     tests::DEFAULT_PASSWORD,
     user_main::{
         get_disliked_comments, get_disliked_videos, get_liked_comments, get_liked_videos,
-        get_playlist_names, get_public_info, get_public_playlist_names, get_subscriptions,
-        get_user_comments, get_user_icon, is_logged_in_endpoint, login_endpoint, signup,
+        get_public_info, get_subscriptions, get_user_comments, get_user_icon,
+        is_logged_in_endpoint, login_endpoint, signup,
     },
     video_main::{
         get_comments_page, get_video_basic_info, get_video_file, get_video_thumbnail_image,
@@ -59,6 +60,7 @@ mod linear_algebra;
 mod management_console;
 mod misc;
 mod other_main;
+mod playlist_main;
 mod session_manager;
 mod tests;
 mod time;
@@ -182,7 +184,8 @@ pub fn build_app() -> App<
         .service(search_endpoint)
         .service(is_logged_in_endpoint)
         .service(get_public_playlist_names)
-        .service(get_playlist_names);
+        .service(get_playlist_names)
+        .service(add_playlist);
     if cfg!(test) {
         app = app.service(is_online);
     }

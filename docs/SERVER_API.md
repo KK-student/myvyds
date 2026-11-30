@@ -307,7 +307,7 @@ Otherwise, server sends error response with the 404 error code.
 
 ### Getting the names of a user's publicly available playlists:
 
-1. Client sends a GET request to the server at the endpoint "/usr/get_public_playlist_names?user_id=[User's user id]".
+1. Client sends a GET request to the server at the endpoint "/user/get_public_playlist_names?user_id=[User's user id]".
 
 2. If `user_id` is valid: Server replies with an OK response with the body being the list of the user's publically available playlist names in the following JSON format:
 
@@ -321,7 +321,7 @@ Otherwise: Server responds with a 404 error response.
 
 ### Getting the names of all a user's playlists (including private ones):
 
-1. Client sends a form to the server with the fields "username"=[user's user_id] and "session_id"=[user's session_id] to the endpoint "/usr/get_playlist_names".
+1. Client sends a form to the server with the fields "username"=[user's user_id] and "session_id"=[user's session_id] to the endpoint "/user/get_playlist_names".
 
 2. If `username` and `session_id` are valid: Server replies with an OK response with the body being the list of all of the user's playlist names (including private ones) in the following JSON format:
 
@@ -331,7 +331,98 @@ Otherwise: Server responds with a 404 error response.
 }
 ```
 
-Otherwise, server responds with a 401 Unathorized error response. 
+Otherwise, server responds with a 401 error response. 
+
+### Adding a playlist:
+
+1. Client sends a form to the server with the fields "username"=[user's user_id], "session_id"=[user's session_id], and "options"=[playlist information in JSON format] to the endpoint "/user/add_playlist".
+
+The `options` field should be in the following JSON format:
+```json
+{
+  "name": [The name of the playlist],
+  "video_ids": [A list of video ids (as u64 values) to add to the newly created playlist],
+  "public": [`true` if user wants everyone to see their playlist or `false` otherwise as a boolean value]
+}
+```
+
+2. If `username` and `session_id` are valid:
+
+  - If `options` is valid:
+      - If there currently isn't a playlist with the given name: Server creates a new playlist with the given name for the given user and replies with an OK response with an empty body.
+      - Otherwise, server responds with a 409 (Conflict) error response. 
+  - Otherwise, server responds with a 400 error response. 
+
+Otherwise, server responds with a 401 error response. 
+
+### Removing a user's playlist:
+
+1. Client sends a form to the server with the fields "username"=[user's user_id], "session_id"=[user's session_id], and "playlist_name"=[Name of the playlist] to the endpoint "/user/remove_playlist".
+
+2. If `username` and `session_id` are valid and have the permission to remove the playlist: Server removes the playlist with the given name for the given user and replies with an OK response with an empty body. 
+
+### Adding a list of videos to a playlist:
+
+1. Client sends a form to the server with the fields "username"=[user's user_id], "session_id"=[user's session_id], and "options"=[playlist information in JSON format] to the endpoint "/user/add_to_playlist".
+
+The `options` field should be in the following JSON format:
+```json
+{
+  "name": [The name of the playlist],
+  "video_ids": [A list of video ids (as u64 values) to add to the playlist],
+}
+```
+
+2. If `username` and `session_id` are valid:
+
+  - If `options` is valid:
+      - If the user has a playlist with the given name: Server adds the given list of video ids to the user's playlist with the given name and replies with an OK response with an empty body.
+      - Otherwise, server responds with a 404 error response. 
+  - Otherwise, server responds with a 400 error response. 
+
+Otherwise, server responds with a 401 error response.
+
+### Removing a list of videos from a playlist:
+
+1. Client sends a form to the server with the fields "username"=[user's user_id], "session_id"=[user's session_id], and "options"=[playlist information in JSON format] to the endpoint "/user/remove_from_playlist".
+
+The `options` field should be in the following JSON format:
+```json
+{
+  "name": [The name of the playlist],
+  "video_ids": [A list of video ids (as u64 values) to remove from the playlist],
+}
+```
+
+2. If `username` and `session_id` are valid:
+
+  - If `options` is valid:
+      - If the user has a playlist with the given name: Server removes the given video ids to the user's playlist with the given name and replies with an OK response with an empty body.
+      - Otherwise, server responds with a 404 error response. 
+  - Otherwise, server responds with a 400 error response. 
+
+Otherwise, server responds with a 401 error response.
+
+### Setting a playlist to public/private:
+
+1. Client sends a form to the server with the fields "username"=[user's user_id], "session_id"=[user's session_id], and "options"=[playlist information in JSON format] to the endpoint "/user/playlist_set_publicity".
+
+The `options` field should be in the following JSON format:
+```json
+{
+  "name": [The name of the playlist],
+  "public": [`true` if user wants everyone to see their playlist or `false` otherwise as a boolean value]
+}
+```
+
+2. If `username` and `session_id` are valid:
+
+  - If `options` is valid:
+      - If the user has a playlist with the given name: Server removes the given video ids to the user's playlist with the given name and replies with an OK response with an empty body.
+      - Otherwise, server responds with a 404 error response. 
+  - Otherwise, server responds with a 400 error response. 
+
+Otherwise, server responds with a 401 error response. 
 
 ## Comments: 
 ### Getting a specific comment or reply: 
