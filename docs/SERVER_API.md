@@ -359,7 +359,9 @@ Otherwise, server responds with a 401 error response.
 
 1. Client sends a form to the server with the fields "username"=[user's user_id], "session_id"=[user's session_id], and "playlist_name"=[Name of the playlist] to the endpoint "/user/remove_playlist".
 
-2. If `username` and `session_id` are valid and have the permission to remove the playlist: Server removes the playlist with the given name for the given user and replies with an OK response with an empty body. 
+2. If `username` and `session_id` are valid and the specified user has the specified playlist (`playlist_name`): Server removes the playlist with the given name for the given user and replies with an empty OK response.
+
+Otherwise, server responds with a 401 error response. 
 
 ### Adding a list of videos to a playlist:
 

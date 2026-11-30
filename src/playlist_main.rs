@@ -129,3 +129,40 @@ async fn add_playlist(mut payload: Multipart) -> impl Responder {
         None => response401,
     }
 }
+
+#[post("/user/remove_playlist")]
+async fn remove_playlist(mut payload: Multipart) -> impl Responder {
+    let response401 = HttpResponse::Unauthorized().finish();
+    let response400 = HttpResponse::BadRequest().finish();
+
+    //Get and verify user_id and session_id:
+    let (parsed_form_data, user_id) = match authenticate(&mut payload).await {
+        Some(data) => data,
+        None => return response401,
+    };
+
+    //Get playlist name:
+    let playlist_name: &str = match parsed_form_data.get("playlist_name") {
+        Some(val) => match str::from_utf8(val) {
+            Ok(name) => name,
+            Err(_) => return response400,
+        },
+        None => return response400,
+    };
+
+    //Get DATA_MANAGER:
+    let mut data_manager_mutg = DATA_MANAGER.lock().unwrap();
+    let data_manager = data_manager_mutg.deref_mut();
+
+    //Remove playlist:
+    match data_manager.remove_playlist(&user_id, &playlist_name.to_string()) {
+        Some(result) => {
+            if !result {
+                response401
+            } else {
+                HttpResponse::Ok().finish()
+            }
+        }
+        None => response401,
+    }
+}
