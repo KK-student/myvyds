@@ -1191,6 +1191,39 @@ impl DataManager {
         }
     }
 
+    pub fn add_items_to_playlist(
+        &mut self,
+        user_id: &String,
+        playlist_name: &String,
+        video_ids: &[u64],
+    ) -> Option<bool> {
+        match self.get_user(user_id) {
+            Some(user_arc) => {
+                let mut user_mutg = user_arc.lock().unwrap();
+                let user = user_mutg.deref_mut();
+                Some(user.add_items_to_playlist(playlist_name, video_ids))
+            }
+            None => None,
+        }
+    }
+
+    pub fn add_items_collection_to_playlist<'a, C: Iterator<Item = &'a u64>>(
+        &mut self,
+        user_id: &String,
+        playlist_name: &String,
+        video_ids: &mut C,
+        length: Option<usize>,
+    ) -> Option<bool> {
+        match self.get_user(user_id) {
+            Some(user_arc) => {
+                let mut user_mutg = user_arc.lock().unwrap();
+                let user = user_mutg.deref_mut();
+                Some(user.add_items_collection_to_playlist(playlist_name, video_ids, length))
+            }
+            None => None,
+        }
+    }
+
     ///Given a user's id (`user_id`), adds a new playlist with the given name (`playlist_name`), video id's (`playlist`), and publicity (`public`) to the corresponding user. Returns Ok (wrapped in Some()) if user exists and playlist was added successfully, if playlist was not added succesfully but user exists, returns Err (also wrapped in Some()). Returns None if user doesn't exist.
     pub fn add_playlist(
         &mut self,
@@ -1204,6 +1237,24 @@ impl DataManager {
                 let mut user_mutg = user_arc.lock().unwrap();
                 let user = user_mutg.deref_mut();
                 Some(user.add_playlist(playlist_name, playlist, public))
+            }
+            None => None,
+        }
+    }
+
+    pub fn add_playlist_iterator<'a, C: Iterator<Item = &'a u64>>(
+        &mut self,
+        user_id: &String,
+        playlist_name: &String,
+        playlist: &mut C,
+        length_opt: Option<usize>,
+        public: bool,
+    ) -> Option<Result<(), ()>> {
+        match self.get_user(user_id) {
+            Some(user_arc) => {
+                let mut user_mutg = user_arc.lock().unwrap();
+                let user = user_mutg.deref_mut();
+                Some(user.add_playlist_iterator(playlist_name, playlist, length_opt, public))
             }
             None => None,
         }

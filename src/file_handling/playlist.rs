@@ -20,6 +20,29 @@ impl Playlist {
         }
     }
 
+    pub fn from_iterator<'a, C: Iterator<Item = &'a u64>>(
+        name: String,
+        items: &mut C,
+        length_opt: Option<usize>,
+        public: bool,
+    ) -> Self {
+        let mut result = Self {
+            name,
+            items: {
+                if let Some(lu) = length_opt {
+                    Vec::with_capacity(lu)
+                } else {
+                    Vec::new()
+                }
+            },
+            public,
+        };
+        for video_id in items {
+            result.items.push(*video_id);
+        }
+        result
+    }
+
     pub fn new_empty(name: String, public: bool) -> Self {
         Self::new(name, Vec::new(), public)
     }

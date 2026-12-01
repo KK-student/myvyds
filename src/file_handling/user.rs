@@ -313,6 +313,51 @@ impl User {
         result
     }
 
+    pub fn add_items_to_playlist(&mut self, playlist_name: &String, video_ids: &[u64]) -> bool {
+        let mut result = true;
+        if !self.has_playlist(playlist_name) {
+            self.add_playlist(
+                playlist_name.clone(),
+                Vec::with_capacity(video_ids.len()),
+                false,
+            )
+            .unwrap();
+            result = false;
+        }
+        let playlist = self.playlists.get_mut(playlist_name).unwrap();
+        for video_id in video_ids {
+            playlist.add_video_id(*video_id);
+        }
+        result
+    }
+
+    pub fn add_items_collection_to_playlist<'a, C: Iterator<Item = &'a u64>>(
+        &mut self,
+        playlist_name: &String,
+        video_ids: &mut C,
+        length: Option<usize>,
+    ) -> bool {
+        let mut result = true;
+        if !self.has_playlist(playlist_name) {
+            self.add_playlist(
+                playlist_name.clone(),
+                if let Some(lu) = length {
+                    Vec::with_capacity(lu)
+                } else {
+                    Vec::new()
+                },
+                false,
+            )
+            .unwrap();
+            result = false;
+        }
+        let playlist = self.playlists.get_mut(playlist_name).unwrap();
+        for video_id in video_ids {
+            playlist.add_video_id(*video_id);
+        }
+        result
+    }
+
     ///Adds a new playlist with the given name (`playlist_name`), video id's (`playlist`), and publicity (`true` for public, or `false` for private) (`public`). Returns Ok if playlist was added successfully, otherwise returns Err.
     pub fn add_playlist(
         &mut self,
@@ -321,6 +366,21 @@ impl User {
         public: bool,
     ) -> Result<(), ()> {
         self.add_playlist_object(Playlist::new(playlist_name, playlist, public))
+    }
+
+    pub fn add_playlist_iterator<'a, C: Iterator<Item = &'a u64>>(
+        &mut self,
+        playlist_name: &String,
+        playlist: &mut C,
+        length_opt: Option<usize>,
+        public: bool,
+    ) -> Result<(), ()> {
+        self.add_playlist_object(Playlist::from_iterator(
+            playlist_name.to_owned(),
+            playlist,
+            length_opt,
+            public,
+        ))
     }
 
     ///Adds a new playlist (`playlist`). Returns Ok if playlist was added successfully, otherwise returns Err.
