@@ -101,7 +101,7 @@ pub mod video_processing;
 
 ///Module for handling files.
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs::{self},
     io::Write,
     ops::{Deref, DerefMut},
@@ -1143,7 +1143,7 @@ impl DataManager {
             let mut result: Vec<String> = Vec::new();
             self.for_each_playlist(user_id, |playlist: &Playlist| {
                 if playlist.is_public() {
-                    result.push(playlist.get_name());
+                    result.push(playlist.get_name().to_string());
                 }
             });
             Some(result)
@@ -1178,7 +1178,7 @@ impl DataManager {
     pub fn add_to_playlist(
         &mut self,
         user_id: &String,
-        playlist_name: String,
+        playlist_name: &str,
         video_id: u64,
     ) -> Option<bool> {
         match self.get_user(user_id) {
@@ -1228,8 +1228,8 @@ impl DataManager {
     pub fn add_playlist(
         &mut self,
         user_id: &String,
-        playlist_name: String,
-        playlist: Vec<u64>,
+        playlist_name: &str,
+        playlist: HashSet<u64>,
         public: bool,
     ) -> Option<Result<(), ()>> {
         match self.get_user(user_id) {

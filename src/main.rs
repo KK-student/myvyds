@@ -40,7 +40,10 @@ use crate::{
     },
     misc::collections::{DynClone, MutableBox, linear_search_vec},
     other_main::search_endpoint,
-    playlist_main::{add_playlist, get_playlist_names, get_public_playlist_names, remove_playlist},
+    playlist_main::{
+        add_playlist, add_to_playlist, get_playlist_names, get_public_playlist_names,
+        remove_playlist,
+    },
     session_manager::SessionManager,
     tests::DEFAULT_PASSWORD,
     user_main::{
@@ -186,7 +189,8 @@ pub fn build_app() -> App<
         .service(get_public_playlist_names)
         .service(get_playlist_names)
         .service(add_playlist)
-        .service(remove_playlist);
+        .service(remove_playlist)
+        .service(add_to_playlist);
     if cfg!(test) {
         app = app.service(is_online);
     }

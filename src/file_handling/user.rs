@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     ops::Deref,
     str::FromStr,
     sync::{Arc, Mutex},
@@ -15,10 +15,7 @@ use crate::file_handling::{
     dirty_data::DirtyData,
     document_type_ids::USER_TYPE_ID,
     playlist::Playlist,
-    saveable::{
-        Saveable, make_json_from_saveable_list, make_json_list_from_strings,
-        make_json_list_from_u64_list,
-    },
+    saveable::{Saveable, make_json_list_from_strings, make_json_list_from_u64_list},
 };
 
 ///Represents a user.
@@ -133,7 +130,7 @@ impl User {
         if let Some(playlists_json_list) = user_json_value["playlists"].as_array() {
             for playlist_json_obj in playlists_json_list {
                 let playlist = Playlist::from_json_saveable(playlist_json_obj);
-                playlists.insert(playlist.get_name(), playlist);
+                playlists.insert(playlist.get_name().to_string(), playlist);
             }
         }
 
@@ -277,7 +274,7 @@ impl User {
     pub fn get_playlists(&self) -> HashMap<String, Playlist> {
         let mut result: HashMap<String, Playlist> = HashMap::new();
         self.for_each_playlist(|playlist: &Playlist| {
-            result.insert(playlist.get_name(), playlist.clone());
+            result.insert(playlist.get_name().to_string(), playlist.clone());
         });
         result
     }
@@ -301,24 +298,25 @@ impl User {
     }
 
     ///Adds the given video id (`video_id`) to the playlist with the given name (`playlist_name`), creating a new private playlist if the user previously didn't have a playlist with the given name. Returns `true` if the user previously already had a playlist with the given name. Otherwise, this method returns `false`.
-    pub fn add_to_playlist(&mut self, playlist_name: String, video_id: u64) -> bool {
+    pub fn add_to_playlist(&mut self, playlist_name: &str, video_id: u64) -> bool {
         let mut result = true;
-        if !self.has_playlist(&playlist_name) {
-            self.add_playlist(playlist_name.clone(), Vec::new(), false)
+        let pn = playlist_name.to_string();
+        if !self.has_playlist(&pn) {
+            self.add_playlist(playlist_name, HashSet::new(), false)
                 .unwrap();
             result = false;
         }
-        let playlist = self.playlists.get_mut(&playlist_name).unwrap();
+        let playlist = self.playlists.get_mut(&pn).unwrap();
         playlist.add_video_id(video_id);
         result
     }
 
-    pub fn add_items_to_playlist(&mut self, playlist_name: &String, video_ids: &[u64]) -> bool {
+    pub fn add_items_to_playlist(&mut self, playlist_name: &str, video_ids: &[u64]) -> bool {
         let mut result = true;
-        if !self.has_playlist(playlist_name) {
+        if !self.has_playlist(&playlist_name.to_string()) {
             self.add_playlist(
-                playlist_name.clone(),
-                Vec::with_capacity(video_ids.len()),
+                playlist_name,
+                HashSet::with_capacity(video_ids.len()),
                 false,
             )
             .unwrap();
@@ -333,25 +331,26 @@ impl User {
 
     pub fn add_items_collection_to_playlist<'a, C: Iterator<Item = &'a u64>>(
         &mut self,
-        playlist_name: &String,
+        playlist_name: &str,
         video_ids: &mut C,
         length: Option<usize>,
     ) -> bool {
         let mut result = true;
-        if !self.has_playlist(playlist_name) {
+        let pn = &playlist_name.to_string();
+        if !self.has_playlist(pn) {
             self.add_playlist(
-                playlist_name.clone(),
+                playlist_name,
                 if let Some(lu) = length {
-                    Vec::with_capacity(lu)
+                    HashSet::with_capacity(lu)
                 } else {
-                    Vec::new()
+                    HashSet::new()
                 },
                 false,
             )
             .unwrap();
             result = false;
         }
-        let playlist = self.playlists.get_mut(playlist_name).unwrap();
+        let playlist = self.playlists.get_mut(pn).unwrap();
         for video_id in video_ids {
             playlist.add_video_id(*video_id);
         }
@@ -361,8 +360,8 @@ impl User {
     ///Adds a new playlist with the given name (`playlist_name`), video id's (`playlist`), and publicity (`true` for public, or `false` for private) (`public`). Returns Ok if playlist was added successfully, otherwise returns Err.
     pub fn add_playlist(
         &mut self,
-        playlist_name: String,
-        playlist: Vec<u64>,
+        playlist_name: &str,
+        playlist: HashSet<u64>,
         public: bool,
     ) -> Result<(), ()> {
         self.add_playlist_object(Playlist::new(playlist_name, playlist, public))
@@ -370,13 +369,13 @@ impl User {
 
     pub fn add_playlist_iterator<'a, C: Iterator<Item = &'a u64>>(
         &mut self,
-        playlist_name: &String,
+        playlist_name: &str,
         playlist: &mut C,
         length_opt: Option<usize>,
         public: bool,
     ) -> Result<(), ()> {
         self.add_playlist_object(Playlist::from_iterator(
-            playlist_name.to_owned(),
+            playlist_name,
             playlist,
             length_opt,
             public,
@@ -385,7 +384,7 @@ impl User {
 
     ///Adds a new playlist (`playlist`). Returns Ok if playlist was added successfully, otherwise returns Err.
     pub fn add_playlist_object(&mut self, playlist: Playlist) -> Result<(), ()> {
-        let playlist_name = playlist.get_name();
+        let playlist_name = playlist.get_name().to_string();
         if !self.has_playlist(&playlist_name) {
             self.playlists.insert(playlist_name, playlist);
             Ok(())
@@ -404,21 +403,20 @@ impl User {
     }
 
     ///Removes the given video id (`video_id`) from the playlist with the given name (`playlist_name`) for this user. Does nothing if the user doesn't have a playlist with the given name or the playlist doesn't have the given video id. Removes the playlist if it's size reaches 0.
-    pub fn remove_from_playlist(&mut self, playlist_name: &String, video_id: u64) {
-        {
-            let playlist: &Playlist = match self.get_playlist(playlist_name) {
-                Some(val) => val,
-                None => return,
-            };
-            if playlist.len() == 1 && playlist[0] == video_id {
-                self.remove_playlist(playlist_name);
-            }
+    pub fn remove_from_playlist(&mut self, playlist_name: &str, video_id: u64) {
+        let pn: String = playlist_name.to_string();
+        let playlist: &Playlist = match self.get_playlist(&pn) {
+            Some(val) => val,
+            None => return,
+        };
+        if playlist.len() == 1 && self.playlist_has_video(&pn, video_id) {
+            self.remove_playlist(playlist_name);
         }
     }
 
     ///Removes the playlist with the given name (`playlist_name`) from the user's set of playlists. Returns whether or not the user previously had a playlist with the given name.
-    pub fn remove_playlist(&mut self, playlist_name: &String) -> bool {
-        self.playlists.remove(playlist_name).is_some()
+    pub fn remove_playlist(&mut self, playlist_name: &str) -> bool {
+        self.playlists.remove(&playlist_name.to_string()).is_some()
     }
 
     ///Removes all of the user's playlists.
