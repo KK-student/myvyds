@@ -1,4 +1,8 @@
-use std::{collections::HashSet, ops::Index, u64};
+use std::{
+    collections::{HashMap, HashSet},
+    ops::Index,
+    u64,
+};
 
 use json_escape::escape_str;
 
@@ -91,7 +95,7 @@ impl Playlist {
     }
 
     pub fn remove_all_videos(&mut self) {
-        self.items.clear();
+        self.items = HashSet::new();
     }
 
     pub fn get_name(&self) -> &str {

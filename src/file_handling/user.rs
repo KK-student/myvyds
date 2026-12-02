@@ -284,6 +284,10 @@ impl User {
         self.playlists.get(name)
     }
 
+    fn get_playlist_mut(&mut self, name: &str) -> Option<&mut Playlist> {
+        self.playlists.get_mut(name)
+    }
+
     ///Same as `get_playlist`, but returns a COPY of the playlist.
     pub fn get_playlist_clone(&self, name: &String) -> Option<Playlist> {
         match self.get_playlist(name) {
@@ -404,19 +408,19 @@ impl User {
 
     ///Removes the given video id (`video_id`) from the playlist with the given name (`playlist_name`) for this user. Does nothing if the user doesn't have a playlist with the given name or the playlist doesn't have the given video id. Removes the playlist if it's size reaches 0.
     pub fn remove_from_playlist(&mut self, playlist_name: &str, video_id: u64) {
-        let pn: String = playlist_name.to_string();
-        let playlist: &Playlist = match self.get_playlist(&pn) {
+        let playlist: &mut Playlist = match self.get_playlist_mut(playlist_name) {
             Some(val) => val,
             None => return,
         };
-        if playlist.len() == 1 && self.playlist_has_video(&pn, video_id) {
+        playlist.remove_video_id(video_id);
+        if playlist.len() == 0 {
             self.remove_playlist(playlist_name);
         }
     }
 
     ///Removes the playlist with the given name (`playlist_name`) from the user's set of playlists. Returns whether or not the user previously had a playlist with the given name.
     pub fn remove_playlist(&mut self, playlist_name: &str) -> bool {
-        self.playlists.remove(&playlist_name.to_string()).is_some()
+        self.playlists.remove(playlist_name).is_some()
     }
 
     ///Removes all of the user's playlists.

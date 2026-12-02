@@ -39,6 +39,7 @@ async fn get_playlist_names(mut payload: Multipart) -> impl Responder {
 }
 
 #[get("/user/get_public_playlist_names")]
+#[allow(clippy::blocks_in_conditions)]
 async fn get_public_playlist_names(q: Query<UserIdQuery>) -> impl Responder {
     let public_playlist_names: Vec<String> = match {
         let data_manager_mutg = DATA_MANAGER.lock().unwrap();
@@ -115,7 +116,7 @@ async fn add_playlist(mut payload: Multipart) -> impl Responder {
     //Add playlist:
     match data_manager.add_playlist_iterator(
         &user_id,
-        &playlist_name.to_string(),
+        playlist_name,
         &mut playlist_video_ids_set.iter(),
         Some(playlist_video_ids_set.len()),
         playlist_is_public,
@@ -153,7 +154,7 @@ async fn remove_playlist(mut payload: Multipart) -> impl Responder {
     let data_manager = data_manager_mutg.deref_mut();
 
     //Remove playlist:
-    match data_manager.remove_playlist(&user_id, &playlist_name.to_string()) {
+    match data_manager.remove_playlist(&user_id, playlist_name) {
         Some(result) => {
             if !result {
                 response401
@@ -195,7 +196,6 @@ async fn add_to_playlist(mut payload: Multipart) -> impl Responder {
         return response404;
     }
 
-    let mut playlist_video_ids_set: HashSet<u64> = HashSet::new();
     for video_id_json in match options_json["video_ids"].as_array() {
         Some(val) => val,
         None => return response400,
@@ -207,14 +207,55 @@ async fn add_to_playlist(mut payload: Multipart) -> impl Responder {
         if !data_manager.has_video_by_id(&video_id) {
             return response400;
         }
-        playlist_video_ids_set.insert(video_id);
+        data_manager.add_to_playlist(&user_id, playlist_name, video_id);
     }
-    data_manager.add_items_collection_to_playlist(
-        &user_id,
-        playlist_name,
-        &mut playlist_video_ids_set.iter(),
-        Some(playlist_video_ids_set.len()),
-    );
+
+    HttpResponse::Ok().finish()
+}
+
+#[post("/user/remove_from_playlist")]
+async fn remove_from_playlist(mut payload: Multipart) -> impl Responder {
+    let response401 = HttpResponse::Unauthorized().finish();
+    let response400 = HttpResponse::BadRequest().finish();
+    let response404 = HttpResponse::NotFound().finish();
+
+    //Get and verify user_id and session_id:
+    let (parsed_form_data, user_id) = match authenticate(&mut payload).await {
+        Some(data) => data,
+        None => return response401,
+    };
+
+    //Get DATA_MANAGER:
+    let mut data_manager_mutg = DATA_MANAGER.lock().unwrap();
+    let data_manager = data_manager_mutg.deref_mut();
+
+    //Get and parse options:
+    let options_json: &Value = &match get_options(&parsed_form_data) {
+        Some(val) => val,
+        None => return response400,
+    };
+    let playlist_name = &match options_json["name"].as_str() {
+        Some(val) => val,
+        None => return response400,
+    }
+    .to_string();
+    if !data_manager.has_playlist(&user_id, playlist_name).unwrap() {
+        return response404;
+    }
+    for video_id_json in match options_json["video_ids"].as_array() {
+        Some(val) => val,
+        None => return response400,
+    } {
+        let video_id: u64 = match video_id_json.as_u64() {
+            Some(val) => val,
+            None => return response400,
+        };
+        if !data_manager.has_video_by_id(&video_id) {
+            return response400;
+        }
+        //Remove from playlist:
+        data_manager.remove_from_playlist(&user_id, playlist_name, video_id);
+    }
 
     HttpResponse::Ok().finish()
 }

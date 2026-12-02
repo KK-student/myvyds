@@ -1245,7 +1245,7 @@ impl DataManager {
     pub fn add_playlist_iterator<'a, C: Iterator<Item = &'a u64>>(
         &mut self,
         user_id: &String,
-        playlist_name: &String,
+        playlist_name: &str,
         playlist: &mut C,
         length_opt: Option<usize>,
         public: bool,
@@ -1278,12 +1278,7 @@ impl DataManager {
     }
 
     ///Removes the given video id (`video_id`) from the playlist with the given name (`playlist_name`) for the user with the given user id (`user_id`). Does nothing if the user either doesn't exist, doesn't have a playlist with the given name, or the playlist doesn't have the given video id. Removes the playlist if it's size reaches 0.
-    pub fn remove_from_playlist(
-        &mut self,
-        user_id: &String,
-        playlist_name: &String,
-        video_id: u64,
-    ) {
+    pub fn remove_from_playlist(&mut self, user_id: &String, playlist_name: &str, video_id: u64) {
         if let Some(user_arc) = self.get_user(user_id) {
             let mut user_mutg = user_arc.lock().unwrap();
             let user = user_mutg.deref_mut();
@@ -1292,7 +1287,7 @@ impl DataManager {
     }
 
     ///Given a user's user id (`user_id`), removes the playlist with the given name (`playlist_name`) from the corresponding user's set of playlists. Returns whether or not the user previously had a playlist with the given name wrapped in Some(), if the corresponding user exists. Otherwise, returns None.
-    pub fn remove_playlist(&mut self, user_id: &String, playlist_name: &String) -> Option<bool> {
+    pub fn remove_playlist(&mut self, user_id: &String, playlist_name: &str) -> Option<bool> {
         match self.get_user(user_id) {
             Some(user_arc) => {
                 let mut user_mutg = user_arc.lock().unwrap();
