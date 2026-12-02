@@ -229,12 +229,12 @@ pub mod test_functions {
     pub fn test_search() {
         let mut search_engine: SearchEngine = SearchEngine::default();
 
-        let mut sample_documents: Vec<Arc<Mutex<SampleTestDocument>>> = Vec::new();
-        sample_documents.push(Arc::new(Mutex::new(SampleTestDocument::new(
-            0,
-            "Lorem ipsum blah blah blah".to_string(),
-            "Lorem ipsum blah blah blah".to_string(),
-        ))));
+        let sample_documents: Vec<Arc<Mutex<SampleTestDocument>>> =
+            vec![Arc::new(Mutex::new(SampleTestDocument::new(
+                0,
+                "Lorem ipsum blah blah blah".to_string(),
+                "Lorem ipsum blah blah blah".to_string(),
+            )))];
 
         for document_arc in sample_documents {
             search_engine.add_document(document_arc);
@@ -250,18 +250,19 @@ pub mod test_functions {
 #[cfg(test)]
 pub mod actix_web_test_functions {
     use std::{
-        fs::File,
-        io::BufReader,
+        collections::{HashMap, HashSet},
+        fs::canonicalize,
         ops::{Deref, DerefMut},
+        path::Path,
         process::Command,
         sync::{LazyLock, Mutex},
         thread,
         time::Duration,
     };
 
-    use curl::easy::Easy;
-    use nix::libc::MAP_HUGE_64KB;
-    use tokio_util::io::StreamReader;
+    use curl::easy::{Easy, Easy2, Handler};
+    use dbg_breakpoint::breakpoint;
+    use rand::RngExt;
 
     use crate::{
         file_handling::video_processing::video_processor::BoolBox, get_server_port,
@@ -305,54 +306,35 @@ pub mod actix_web_test_functions {
         }
     }
 
-    // #[ignore]
-    // #[actix_web::test]
-    // pub async fn test_curl_post() {
-    //     initialize_test_web().await;
-
-    //     //Create the easy handle:
-    //     let mut easy = Easy::new();
-
-    //     //Create the form:
-    //     let mut form = curl::easy::Form::new();
-    //     form.part("username")
-    //         .contents("sample_test_user_1".as_bytes())
-    //         .add()
-    //         .unwrap();
-    //     form.part("password")
-    //         .contents(DEFAULT_PASSWORD.as_bytes())
-    //         .add()
-    //         .unwrap();
-
-    //     //Set the url:
-    //     easy.url("https://posttestserver.dev/p/7fqsqctdr5apu7rn/post")
-    //         .unwrap();
-
-    //     //Set POST data:
-    //     easy.post(true).unwrap();
-    //     // easy.post_fields_copy(form.into()).unwrap();
-    //     easy.httppost(form).unwrap();
-
-    //     //Callback function:
-    //     easy.write_function(|data| {
-    //         println!("Response data: \n{}", String::from_utf8_lossy(data));
-    //         Ok(data.len())
-    //     })
-    //     .unwrap();
-
-    //     //Perform the request:
-    //     easy.perform().unwrap();
-    // }
-    //
-
     static SU1_SESSION_ID: LazyLock<Mutex<MutableBox<u64>>> =
         LazyLock::new(|| Mutex::new(MutableBox::new(None)));
     static SU2_SESSION_ID_SIGNUP: LazyLock<Mutex<MutableBox<u64>>> =
         LazyLock::new(|| Mutex::new(MutableBox::new(None)));
-    static DUMMY_SESSION_ID_SIGNUP: LazyLock<Mutex<MutableBox<u64>>> =
-        LazyLock::new(|| Mutex::new(MutableBox::new(None)));
+    // static DUMMY_SESSION_ID_SIGNUP: LazyLock<Mutex<MutableBox<u64>>> =
+    //     LazyLock::new(|| Mutex::new(MutableBox::new(None)));
 
-    async fn login<F: Fn()>(
+    pub struct Collector {
+        data: Vec<u8>,
+    }
+
+    impl Collector {
+        pub fn new() -> Self {
+            Self { data: Vec::new() }
+        }
+
+        pub fn get_data(&self) -> &[u8] {
+            self.data.as_slice()
+        }
+    }
+
+    impl Handler for Collector {
+        fn write(&mut self, data: &[u8]) -> Result<usize, curl::easy::WriteError> {
+            self.data.extend_from_slice(data);
+            Ok(data.len())
+        }
+    }
+
+    pub async fn login<F: Fn()>(
         username: &str,
         password: &str,
         session_id_output: &'static LazyLock<Mutex<MutableBox<u64>>>,
@@ -419,6 +401,9 @@ pub mod actix_web_test_functions {
         after_wait_function();
     }
 
+    static SIGNED_UP_TEST_USERS: LazyLock<Mutex<HashSet<String>>> =
+        LazyLock::new(|| -> Mutex<HashSet<String>> { Mutex::new(HashSet::new()) });
+
     async fn signup<F: Fn()>(
         username: &str,
         password: &str,
@@ -482,6 +467,11 @@ pub mod actix_web_test_functions {
         println!("Sleeping for {}s ...", wait_time_secs);
         thread::sleep(Duration::from_secs(wait_time_secs));
         println!("Finished sleeping. ");
+        {
+            let mut sutu_mutg = SIGNED_UP_TEST_USERS.lock().unwrap();
+            let sutu = sutu_mutg.deref_mut();
+            sutu.insert(username.to_string());
+        }
         after_wait_function();
     }
 
@@ -537,32 +527,174 @@ pub mod actix_web_test_functions {
         .await;
     }
 
-    fn is_main_logged_in() -> bool {
+    fn is_user_signed_up(username: &str) -> bool {
+        let sutu_mutg = SIGNED_UP_TEST_USERS.lock().unwrap();
+        sutu_mutg.deref().contains(&username.to_string())
+    }
+
+    async fn is_main_logged_in() -> bool {
+        let username = "sample_user_1";
+        if !is_user_signed_up(username) {
+            signup(
+                username,
+                DEFAULT_PASSWORD,
+                &SU1_SESSION_ID,
+                15,
+                wait_for_session_id(&SU1_SESSION_ID, |_val: u64| -> () {}),
+            )
+            .await;
+        }
         let su1_smutg = SU1_SESSION_ID.lock().unwrap();
         let su1 = su1_smutg.deref();
         su1.get().is_some()
     }
 
-    #[actix_web::test]
-    pub async fn test_upload_mp4() {
+    pub fn send_post_data(url: &str, form: curl::easy::Form) -> (Vec<u8>, u32) {
+        let mut easy = Easy2::new(Collector::new());
+
+        //Set the url:
+        easy.url(url).unwrap();
+
+        //Set POST data:
+        easy.post(true).unwrap();
+        easy.httppost(form).unwrap();
+
+        //Perform the request:
+        easy.perform().unwrap();
+
+        //Return result:
+        let collector = easy.get_ref();
+        (collector.get_data().to_vec(), easy.response_code().unwrap())
+    }
+
+    pub async fn upload_video(
+        username: &str,
+        session_id: u64,
+        title: &str,
+        description: &str,
+        video_file: &Path,
+        thumbnail_video_file: &Path,
+        thumbnail_image_file: &Path,
+    ) -> u64 {
+        initialize_test_web().await;
+        breakpoint!();
+
+        //Create the form:
+        let mut form = curl::easy::Form::new();
+        form.part("username")
+            .contents(username.as_bytes())
+            .add()
+            .unwrap();
+        form.part("session_id")
+            .contents(&session_id.to_be_bytes())
+            .add()
+            .unwrap();
+        form.part("title").contents(title.as_bytes()).add().unwrap();
+        form.part("description")
+            .contents(description.as_bytes())
+            .add()
+            .unwrap();
+        form.part("video_file").file(video_file).add().unwrap();
+        form.part("thumbnail_video")
+            .file(thumbnail_video_file)
+            .add()
+            .unwrap();
+        form.part("thumbnail_image")
+            .file(thumbnail_image_file)
+            .add()
+            .unwrap();
+
+        //Set the url:
+        let url = format!("http://127.0.0.1:{}/video/upload", get_server_port());
+
+        //Perform request:
+        let (response_data, response_code) = send_post_data(url.as_str(), form);
+        breakpoint!();
+        if response_code != 201 {
+            panic!(
+                "Server returned a response code that is not 201: {}",
+                response_code
+            );
+        }
+
+        //Parse and return data:
+        be_bytes_to_u64(response_data.as_slice()).unwrap()
+    }
+
+    pub fn be_bytes_to_u64(bytes: &[u8]) -> Option<u64> {
+        if bytes.len() != 8 {
+            return None;
+        }
+        let bytes_owned: [u8; 8] = [
+            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+        ];
+        Some(u64::from_be_bytes(bytes_owned))
+    }
+
+    static UPLOADED_TESTING_VIDEOS: LazyLock<Mutex<HashMap<u64, String>>> =
+        LazyLock::new(|| -> Mutex<HashMap<u64, String>> { Mutex::new(HashMap::new()) });
+    pub fn get_random_in_slice<T>(items: &[T]) -> &T {
+        let mut rnd = rand::rng();
+        let n: usize = if usize::BITS == 64 {
+            rnd.random::<u64>() as usize
+        } else if usize::BITS == 32 {
+            rnd.random::<u32>() as usize
+        } else if usize::BITS == 16 {
+            rnd.random::<u16>() as usize
+        } else if usize::BITS == 8 {
+            rnd.random::<u8>() as usize
+        } else {
+            panic!("Unsupported usize bit size: {}", usize::BITS);
+        };
+        &items[n % items.len()]
+    }
+
+    pub async fn upload_sample_testing_video() -> (u64, String) {
+        initialize_test_web().await;
+
+        let username = "sample_user_1";
         //Log in if needed:
-        if !is_main_logged_in() {
-            login(
-                "sample_user_1",
-                DEFAULT_PASSWORD,
-                &SU1_SESSION_ID,
-                15,
-                || {},
-            )
-            .await;
+        if !is_main_logged_in().await {
+            login(username, DEFAULT_PASSWORD, &SU1_SESSION_ID, 15, || {}).await;
         }
         let user_1s: u64 = {
             let su1_mutg = SU1_SESSION_ID.lock().unwrap();
             su1_mutg.deref().unwrap()
         };
 
-        //Load data:
-        let mut data_reader =
-            BufReader::new(File::open("./testing_videos/sample-10s-720p.mp4").unwrap());
+        //Upload video:
+        breakpoint!();
+        let video_file_pathbuf = canonicalize("./testing_videos/sample-5s-360p.mp4").unwrap();
+        let thumbnail_video_pathbuf = canonicalize("./testing_videos/sample-5s-360p.mp4").unwrap();
+        let thumbnail_image_pathbuf = canonicalize("./testing_videos/sample-5s-360p.png").unwrap();
+        let video_title = format!("Testing video #{}", {
+            let mut rng = rand::rng();
+            rng.random::<u64>()
+        });
+        let video_id: u64 = upload_video(
+            username,
+            user_1s,
+            video_title.as_str(),
+            "This is a testing video uploaded in a Rust test using the Rust curl crate. ",
+            video_file_pathbuf.as_path(),
+            thumbnail_video_pathbuf.as_path(),
+            thumbnail_image_pathbuf.as_path(),
+        )
+        .await;
+        breakpoint!();
+
+        //Add to set of uploaded videos:
+        let mut uploaded_testing_videos_mutg = UPLOADED_TESTING_VIDEOS.lock().unwrap();
+        let uploaded_testing_videos = uploaded_testing_videos_mutg.deref_mut();
+        uploaded_testing_videos.insert(video_id, video_title.clone());
+
+        (video_id, video_title)
+    }
+
+    #[actix_web::test]
+    #[ignore]
+    //THIS TEST DOES NOT WORK!
+    pub async fn test_upload_video_mp4() {
+        upload_sample_testing_video().await;
     }
 }

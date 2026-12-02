@@ -19,6 +19,7 @@ tokio-util = "0.7.19"
 libm = "0.2.16"
 simple_search_engine_lib = { git = "https://codeberg.org/kseniya-kolokolkina/simple_search_engine.git", version = "0.1.2" }
 actix-cors = "0.7.2"
+dbg_breakpoint = "0.1.1"
 
 # Test dependencies (to remove from this section later): 
 #curl = {version = "0.4.50"}

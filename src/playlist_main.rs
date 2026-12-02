@@ -301,3 +301,109 @@ async fn playlist_set_publicity(mut payload: Multipart) -> impl Responder {
         response404
     }
 }
+
+#[cfg(test)]
+mod playlist_main_tests {
+    use std::collections::HashMap;
+
+    use curl::easy::Easy2;
+    use json_escape::escape_str;
+    use serde_json::Value;
+
+    use crate::{
+        file_handling::saveable::make_json_list_from_num_list,
+        get_server_port,
+        tests::actix_web_test_functions::{Collector, initialize_test_web},
+    };
+
+    fn json_string_from_options(options: &HashMap<String, String>) -> String {
+        let mut result: String = '{'.to_string();
+
+        for (i, (option_name, option_value)) in options.iter().enumerate() {
+            if i != 0 {
+                result.push(',');
+            }
+            result.push_str(format!("\"{}\": {}", *option_name, *option_value).as_str());
+        }
+
+        result.push('}');
+        result
+    }
+
+    async fn send_playlist_options<F: Fn(&Value) + Send + 'static>(
+        endpoint: &str,
+        username: &str,
+        session_id: u64,
+        playlist_name: &str,
+        video_ids: Option<&[u64]>,
+        public: Option<bool>,
+    ) -> Value {
+        initialize_test_web().await;
+
+        //Create the easy handle:
+        let mut easy = Easy2::new(Collector::new());
+
+        //Create the form:
+        let mut form = curl::easy::Form::new();
+        form.part("username")
+            .contents(username.as_bytes())
+            .add()
+            .unwrap();
+        form.part("session_id")
+            .contents(&session_id.to_be_bytes())
+            .add()
+            .unwrap();
+        {
+            let options_str: String = {
+                let mut options: HashMap<String, String> = HashMap::new();
+                options.insert(
+                    "name".to_string(),
+                    format!("\"{}\"", escape_str(playlist_name)),
+                );
+                if let Some(vi_unwr) = video_ids {
+                    options.insert(
+                        "video_ids".to_string(),
+                        format!("\"{}\"", make_json_list_from_num_list(vi_unwr.to_vec())),
+                    );
+                }
+                if let Some(pub_unwr) = public {
+                    options.insert(
+                        "public".to_string(),
+                        (if pub_unwr { "true" } else { "false" }).to_string(),
+                    );
+                }
+
+                json_string_from_options(&options)
+            };
+
+            println!(
+                "Sending the following \"options\" data to the server (endpoint: \"{endpoint}\") with username=\"{username}\" and session_id={session_id}: {options_str}",
+            );
+
+            form.part("options")
+                .contents(options_str.as_bytes())
+                .add()
+                .unwrap();
+        }
+
+        //Set the url:
+        easy.url(format!("http://127.0.0.1:{}{endpoint}", get_server_port()).as_str())
+            .unwrap();
+
+        //Set POST data:
+        easy.post(true).unwrap();
+        easy.httppost(form).unwrap();
+
+        //Perform the request:
+        easy.perform().unwrap();
+
+        //Get data:
+        let response_contents = easy.get_ref();
+        let response_data = response_contents.get_data();
+        println!("Response code: {}", easy.response_code().unwrap());
+        println!("Response data: {}", str::from_utf8(response_data).unwrap());
+
+        //Return JSON data:
+        serde_json::from_slice(response_data).unwrap()
+    }
+}
