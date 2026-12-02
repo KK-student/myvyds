@@ -435,6 +435,16 @@ impl User {
         }
     }
 
+    pub fn playlist_set_publicity(&mut self, playlist_name: &str, public: bool) -> bool {
+        match self.get_playlist_mut(playlist_name) {
+            Some(playlist) => {
+                playlist.set_public(public);
+                true
+            }
+            None => false,
+        }
+    }
+
     ///Gets a copy of the user's list of subscriptions.
     pub fn get_subscriptions(&self) -> Box<Vec<String>> {
         self.subscriptions.clone()

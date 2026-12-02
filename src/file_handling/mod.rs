@@ -1315,4 +1315,19 @@ impl DataManager {
             user.for_each_playlist(action);
         }
     }
+
+    pub fn playlist_set_publicity(
+        &mut self,
+        user_id: &String,
+        playlist_name: &str,
+        public: bool,
+    ) -> Option<bool> {
+        if let Some(user_arc) = self.get_user(user_id) {
+            let mut user_mutg = user_arc.lock().unwrap();
+            let user = user_mutg.deref_mut();
+            Some(user.playlist_set_publicity(playlist_name, public))
+        } else {
+            None
+        }
+    }
 }

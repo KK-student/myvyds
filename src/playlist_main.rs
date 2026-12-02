@@ -259,3 +259,45 @@ async fn remove_from_playlist(mut payload: Multipart) -> impl Responder {
 
     HttpResponse::Ok().finish()
 }
+
+#[post("/user/playlist_set_publicity")]
+async fn playlist_set_publicity(mut payload: Multipart) -> impl Responder {
+    let response401 = HttpResponse::Unauthorized().finish();
+    let response400 = HttpResponse::BadRequest().finish();
+    let response404 = HttpResponse::NotFound().finish();
+
+    //Get and verify user_id and session_id:
+    let (parsed_form_data, user_id) = match authenticate(&mut payload).await {
+        Some(data) => data,
+        None => return response401,
+    };
+
+    //Get DATA_MANAGER:
+    let mut data_manager_mutg = DATA_MANAGER.lock().unwrap();
+    let data_manager = data_manager_mutg.deref_mut();
+
+    //Get and parse options:
+    let options_json: &Value = &match get_options(&parsed_form_data) {
+        Some(val) => val,
+        None => return response400,
+    };
+    let playlist_name = &match options_json["name"].as_str() {
+        Some(val) => val,
+        None => return response400,
+    }
+    .to_string();
+    let playlist_is_public: bool = match options_json["public"].as_bool() {
+        Some(val) => val,
+        None => return response400,
+    };
+
+    //Set publicity:
+    if data_manager
+        .playlist_set_publicity(&user_id, playlist_name, playlist_is_public)
+        .unwrap()
+    {
+        HttpResponse::Ok().finish()
+    } else {
+        response404
+    }
+}

@@ -42,7 +42,7 @@ use crate::{
     other_main::search_endpoint,
     playlist_main::{
         add_playlist, add_to_playlist, get_playlist_names, get_public_playlist_names,
-        remove_from_playlist, remove_playlist,
+        playlist_set_publicity, remove_from_playlist, remove_playlist,
     },
     session_manager::SessionManager,
     tests::DEFAULT_PASSWORD,
@@ -191,7 +191,8 @@ pub fn build_app() -> App<
         .service(add_playlist)
         .service(remove_playlist)
         .service(add_to_playlist)
-        .service(remove_from_playlist);
+        .service(remove_from_playlist)
+        .service(playlist_set_publicity);
     if cfg!(test) {
         app = app.service(is_online);
     }
