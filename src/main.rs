@@ -195,10 +195,11 @@ pub fn build_app() -> App<
         .service(remove_from_playlist)
         .service(playlist_set_publicity)
         .service(get_public_playlist)
-        .service(get_personal_playlist);
-    if cfg!(test) {
-        app = app.service(is_online);
-    }
+        .service(get_personal_playlist)
+        .service(is_online);
+    // if cfg!(test) {
+    //     app = app.service(is_online);
+    // }
     app
 }
 
@@ -249,39 +250,45 @@ async fn main() -> std::io::Result<()> {
             if value_index < args.len() {
                 let value: &String = args.get(value_index).unwrap();
                 if value.starts_with("--") {
-                    panic!("{invalid_value_message}");
+                    panic!("{invalid_value_message}. Value: \"{value}\"");
                 }
                 let mut data_path_mutg = DATA_PATH.lock().unwrap();
                 let data_path_box = data_path_mutg.deref_mut();
                 data_path_box.set(Some(value.clone()));
                 true
             } else {
-                panic!("{invalid_value_message}");
+                panic!(
+                    "{invalid_value_message}. value_index = {value_index}, args.len() = {}",
+                    args.len()
+                );
             }
         } else {
             false
         };
 
     //Set port number if "--port" flag is set correctly:
-    if let Some(flag_index) = linear_search_vec(&args, "--data_path".to_string()) {
+    if let Some(flag_index) = linear_search_vec(&args, "--port".to_string()) {
         //Check if the data flag has a valid value.
         let value_index = flag_index + 1;
-        let invalid_value_message: &str = "Invalid value for the \"--data_path\" option!";
+        let invalid_value_message: &str = "Invalid value for the \"--port\" option!";
         if value_index < args.len() {
             let value: &String = args.get(value_index).unwrap();
             if value.starts_with("--") {
-                panic!("{invalid_value_message}");
+                panic!("{invalid_value_message}. value = {value}");
             }
             let mut port_num_mutg = SERVER_PORT.lock().unwrap();
             let port_num_mutbox = port_num_mutg.deref_mut();
             port_num_mutbox.set(Some(match value.parse::<u16>() {
                 Ok(num) => num,
-                Err(_) => {
-                    panic!("{invalid_value_message}");
+                Err(e) => {
+                    panic!("{invalid_value_message}. value.parse::<u16>() failed. value = \"{value}\". Error message: {:?}", e);
                 }
             }));
         } else {
-            panic!("{invalid_value_message}");
+            panic!(
+                "{invalid_value_message}. value_index = {value_index}, args.len() = {}",
+                args.len()
+            );
         }
     }
 

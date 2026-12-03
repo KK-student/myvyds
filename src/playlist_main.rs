@@ -6,7 +6,7 @@ use std::{
 use actix_multipart::Multipart;
 use actix_web::{HttpResponse, Responder, get, post, web::Query};
 use json_escape::escape_str;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::Value;
 
 use crate::{
@@ -29,14 +29,28 @@ async fn get_playlist_names(mut payload: Multipart) -> impl Responder {
     let data_manager_mutg = DATA_MANAGER.lock().unwrap();
     let data_manager = data_manager_mutg.deref();
 
-    let public_playlist_names: Vec<String> = match data_manager.get_playlist_names(&user_id) {
+    let playlist_names: Vec<String> = match data_manager.get_playlist_names(&user_id) {
         Some(res) => res,
         None => return HttpResponse::NotFound().finish(),
     };
+    let mut public_playlist_names: Vec<String> = Vec::new();
+    let mut private_playlist_names: Vec<String> = Vec::new();
+    for playlist_name in playlist_names {
+        if data_manager
+            .playlist_get_publicity(&user_id, playlist_name.as_str())
+            .unwrap()
+            .unwrap()
+        {
+            public_playlist_names.push(playlist_name);
+        } else {
+            private_playlist_names.push(playlist_name);
+        }
+    }
 
     HttpResponse::Ok().body(format!(
-        "{{\"public_playlist_names\": {}}}",
-        make_json_list_from_strings(&public_playlist_names)
+        "{{\"public_playlist_names\": {}, \"private_playlist_names\": {}}}",
+        make_json_list_from_strings(&public_playlist_names),
+        make_json_list_from_strings(&private_playlist_names)
     ))
 }
 

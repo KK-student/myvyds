@@ -445,6 +445,11 @@ impl User {
         }
     }
 
+    pub fn playlist_get_publicity(&self, playlist_name: &str) -> Option<bool> {
+        self.get_playlist(playlist_name)
+            .map(|playlist| playlist.is_public())
+    }
+
     ///Gets a copy of the user's list of subscriptions.
     pub fn get_subscriptions(&self) -> Box<Vec<String>> {
         self.subscriptions.clone()

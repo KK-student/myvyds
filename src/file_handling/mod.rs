@@ -1330,4 +1330,19 @@ impl DataManager {
             None
         }
     }
+
+    pub fn playlist_get_publicity(
+        &self,
+        user_id: &String,
+        playlist_name: &str,
+    ) -> Option<Option<bool>> {
+        match self.get_user(user_id) {
+            Some(user_arc) => {
+                let user_mutg = user_arc.lock().unwrap();
+                let user = user_mutg.deref();
+                Some(user.playlist_get_publicity(playlist_name))
+            }
+            None => None,
+        }
+    }
 }

@@ -31,7 +31,7 @@ use crate::{
 
 #[get("/is_online")]
 pub async fn is_online() -> impl Responder {
-    HttpResponse::Ok().body("Sever is online!")
+    HttpResponse::Ok().body("1")
 }
 
 ///Gets a specific video file, serving the "/video/get_video_file/[video_id]/[video_seg_file]" endpoint. See the "Getting a video" section in the "./docs/SERVER_API.md" for more details.
