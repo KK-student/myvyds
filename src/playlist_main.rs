@@ -322,7 +322,7 @@ async fn get_public_playlist(query: Query<UPQuery>) -> impl Responder {
         Some(playlist) => {
             if playlist.is_public() {
                 HttpResponse::Ok().body(format!(
-                    "{{\"name\": {}, \"video_ids\": {}}}",
+                    "{{\"name\": \"{}\", \"video_ids\": {}}}",
                     escape_str(playlist.get_name()),
                     make_json_list_from_num_list(playlist.get_video_ids().to_vec())
                 ))
@@ -363,7 +363,7 @@ async fn get_personal_playlist(mut payload: Multipart) -> impl Responder {
     let data_manager = data_manager_mutg.deref_mut();
     match data_manager.get_playlist(&user_id, playlist_name) {
         Some(playlist) => HttpResponse::Ok().body(format!(
-            "{{\"name\": {}, \"video_ids\": {}, \"public\": {}}}",
+            "{{\"name\": \"{}\", \"video_ids\": {}, \"public\": {}}}",
             escape_str(playlist.get_name()),
             make_json_list_from_num_list(playlist.get_video_ids().to_vec()),
             playlist.is_public()
