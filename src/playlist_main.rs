@@ -321,12 +321,11 @@ async fn get_public_playlist(query: Query<UPQuery>) -> impl Responder {
     match data_manager.get_playlist(&query.user_id, playlist_name) {
         Some(playlist) => {
             if playlist.is_public() {
-                let result = format!(
+                HttpResponse::Ok().body(format!(
                     "{{\"name\": {}, \"video_ids\": {}}}",
                     escape_str(playlist.get_name()),
                     make_json_list_from_num_list(playlist.get_video_ids().to_vec())
-                );
-                HttpResponse::Ok().body(result)
+                ))
             } else {
                 response404
             }
@@ -335,10 +334,49 @@ async fn get_public_playlist(query: Query<UPQuery>) -> impl Responder {
     }
 }
 
+#[post("/user/get_personal_playlist")]
+async fn get_personal_playlist(mut payload: Multipart) -> impl Responder {
+    let response401 = HttpResponse::Unauthorized().finish();
+    let response400 = HttpResponse::BadRequest().finish();
+    let response404 = HttpResponse::NotFound().finish();
+
+    //Get and verify user_id and session_id:
+    let (parsed_form_data, user_id) = match authenticate(&mut payload).await {
+        Some(data) => data,
+        None => return response401,
+    };
+
+    //Get playlist_name:
+    let playlist_name: &str = match str::from_utf8(
+        match parsed_form_data.get("playlist_name") {
+            Some(v) => v,
+            None => return response400,
+        }
+        .as_slice(),
+    ) {
+        Ok(val) => val,
+        Err(_) => return response400,
+    };
+
+    //Get DATA_MANAGER:
+    let mut data_manager_mutg = DATA_MANAGER.lock().unwrap();
+    let data_manager = data_manager_mutg.deref_mut();
+    match data_manager.get_playlist(&user_id, playlist_name) {
+        Some(playlist) => HttpResponse::Ok().body(format!(
+            "{{\"name\": {}, \"video_ids\": {}, \"public\": {}}}",
+            escape_str(playlist.get_name()),
+            make_json_list_from_num_list(playlist.get_video_ids().to_vec()),
+            playlist.is_public()
+        )),
+        None => response404,
+    }
+}
+
 #[cfg(test)]
 mod playlist_main_tests {
     use std::collections::HashMap;
 
+    use actix_web::post;
     use curl::easy::Easy2;
     use json_escape::escape_str;
     use serde_json::Value;
