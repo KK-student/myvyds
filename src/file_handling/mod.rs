@@ -1151,7 +1151,7 @@ impl DataManager {
     }
 
     ///If the user with the given user id (`user_id`) has a playlist of the given name (`name`), then this function returns that playlist, wrapped up in Some(). Otherwize, it returns None. Also returns None if user doesn't exist.
-    pub fn get_playlist(&self, user_id: &String, name: &String) -> Option<Playlist> {
+    pub fn get_playlist(&self, user_id: &String, name: &str) -> Option<Playlist> {
         match self.get_user(user_id) {
             Some(user_arc) => {
                 let user_mutg = user_arc.lock().unwrap();

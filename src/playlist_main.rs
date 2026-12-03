@@ -5,11 +5,13 @@ use std::{
 
 use actix_multipart::Multipart;
 use actix_web::{HttpResponse, Responder, get, post, web::Query};
+use json_escape::escape_str;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
     DATA_MANAGER,
-    file_handling::saveable::make_json_list_from_strings,
+    file_handling::saveable::{make_json_list_from_num_list, make_json_list_from_strings},
     user_main::{UserIdQuery, authenticate},
 };
 
@@ -299,6 +301,37 @@ async fn playlist_set_publicity(mut payload: Multipart) -> impl Responder {
         HttpResponse::Ok().finish()
     } else {
         response404
+    }
+}
+
+#[derive(Deserialize)]
+struct UPQuery {
+    user_id: String,
+    playlist_name: String,
+}
+
+#[get("/user/get_public_playlist")]
+async fn get_public_playlist(query: Query<UPQuery>) -> impl Responder {
+    let response404 = HttpResponse::NotFound().finish();
+
+    let playlist_name = query.playlist_name.as_str();
+
+    let data_manager_mutg = DATA_MANAGER.lock().unwrap();
+    let data_manager = data_manager_mutg.deref();
+    match data_manager.get_playlist(&query.user_id, playlist_name) {
+        Some(playlist) => {
+            if playlist.is_public() {
+                let result = format!(
+                    "{{\"name\": {}, \"video_ids\": {}}}",
+                    escape_str(playlist.get_name()),
+                    make_json_list_from_num_list(playlist.get_video_ids().to_vec())
+                );
+                HttpResponse::Ok().body(result)
+            } else {
+                response404
+            }
+        }
+        None => response404,
     }
 }
 

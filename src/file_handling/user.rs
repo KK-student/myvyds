@@ -280,8 +280,8 @@ impl User {
     }
 
     ///If user has a playlist of the given name (`name`), then this function returns that playlist, wrapped up in Some(). Otherwize, it returns None.
-    pub fn get_playlist(&self, name: &String) -> Option<&Playlist> {
-        self.playlists.get(name)
+    pub fn get_playlist(&self, name: &str) -> Option<&Playlist> {
+        self.playlists.get(&name.to_string())
     }
 
     fn get_playlist_mut(&mut self, name: &str) -> Option<&mut Playlist> {
@@ -289,7 +289,7 @@ impl User {
     }
 
     ///Same as `get_playlist`, but returns a COPY of the playlist.
-    pub fn get_playlist_clone(&self, name: &String) -> Option<Playlist> {
+    pub fn get_playlist_clone(&self, name: &str) -> Option<Playlist> {
         match self.get_playlist(name) {
             Some(val) => Some(val.clone()),
             None => None,
