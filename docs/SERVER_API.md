@@ -327,11 +327,46 @@ Otherwise: Server responds with a 404 error response.
 
 ```json
 {
-  "playlist_names": [list of the names of all of the user's publically available playlists (including private ones)]
+  "public_playlist_names": [list of the names of the user's publically available playlists],
+  "private_playlist_names": [list of the names of all of the user's private playlists]
 }
 ```
 
-Otherwise, server responds with a 401 error response. 
+Otherwise, server responds with a 401 error response.
+
+### Getting a public playlist:
+
+1. Client sends a GET request to the server at the endpoint "/user/get_public_playlist?user_id=[User's user id]&playlist_name=[The name of the playlist]".
+
+2. If `user_id` and `playlist_name` are valid: Server replies with an OK response with the body being the playlist information in the following JSON format:
+
+```json
+{
+  "name": [The name of the playlist],
+  "video_ids": [The playlist's list of video ids (as u64 values)]
+}
+```
+
+Otherwise: Server responds with a 404 error response.
+
+### Getting a personal playlist (whether or not if it is public):
+
+1. Client sends a form ("POST" request) to the server at the endpoint "/user/get_personal_playlist" with the fields "username"=[user's user_id], "session_id"=[user's session_id], and "playlist_name"=[The name of the playlist the client wants to get].
+
+2. If `username` and `session_id` are valid:
+  - If the given user currently has the playlist with the given name: Server responds with an OK response with the body being the playlist information in the following JSON format:
+
+```json
+{
+  "name": [The name of the playlist],
+  "video_ids": [The playlist's list of video ids (as u64 values)]
+  "public": [`true` if user wants everyone to see their playlist or `false` otherwise as a boolean value]
+}
+```
+
+  - Otherwise: Server responds with a 404 error response. 
+
+Otherwise: Server responds with a 401 error response. 
 
 ### Adding a playlist:
 
